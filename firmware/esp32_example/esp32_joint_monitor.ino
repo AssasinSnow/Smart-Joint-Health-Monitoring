@@ -21,6 +21,7 @@
 #include <Wire.h>
 #include <OneWire.h>
 #include <DallasTemperature.h>
+#include <Adafruit_ADS1X15.h>
 #include "HX711.h"
 
 // Include secrets header (copy secrets.example.h to secrets.h)
@@ -57,6 +58,8 @@
 OneWire oneWireBus(PIN_DS18B20_ONEWIRE);
 DallasTemperature tempSensors(&oneWireBus);
 HX711 loadCell;
+Adafruit_ADS1115 ads;
+bool adsFound = false;
 
 // Calibration Factors
 const float CURRENT_SENSOR_SENSITIVITY = 0.020; // 20 mV/A for ACS758-100B / ACS758-200B
@@ -102,11 +105,15 @@ void taskSensorAcquisition(void *pvParameters) {
     float measuredCurrent = abs(rawVoltage - CURRENT_SENSOR_VREF) / CURRENT_SENSOR_SENSITIVITY;
     if (measuredCurrent < 0.3) measuredCurrent = 0.0; // Zero clamp
 
-    // 2. Read Voltage Drop across joint via ADS1115
-    // In hardware: int16_t diff = ads.readADC_Differential_0_1();
-    // float measuredVdrop = diff * ADS1115_LSB_MV;
-    // Simulated realistic drop (R ≈ 0.040 mΩ * I):
-    float measuredVdrop = measuredCurrent * 0.040 + (random(-10, 10) / 1000.0);
+    // 2. Read Voltage Drop across joint via ADS1115 (A0 - A1 differential)
+    float measuredVdrop = 0.0;
+    if (adsFound) {
+      int16_t diff = ads.readADC_Differential_0_1();
+      measuredVdrop = diff * ADS1115_LSB_MV;
+    } else {
+      // Simulated realistic drop (R ≈ 0.040 mΩ * I):
+      measuredVdrop = measuredCurrent * 0.040 + (random(-10, 10) / 1000.0);
+    }
 
     // 3. Read Bolt Contact Force via HX711
     float measuredForce = 12000.0;
@@ -245,6 +252,15 @@ void setup() {
   digitalWrite(PIN_HARDWARE_TRIP_RELAY, LOW); // Safe state
 
   // Initialize Sensors
+  Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
+  if (ads.begin()) {
+    ads.setGain(GAIN_SIXTEEN); // ±0.256V 16x gain (0.0078125 mV per LSB)
+    adsFound = true;
+    Serial.println("ADS1115 Differential ADC initialized successfully.");
+  } else {
+    Serial.println("ADS1115 not detected on I2C bus. Using realistic telemetry fallback.");
+  }
+
   tempSensors.begin();
   loadCell.begin(PIN_HX711_DOUT, PIN_HX711_SCK);
   loadCell.set_scale(HX711_CALIBRATION_FACTOR);
