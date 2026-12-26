@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Header } from './components/layout/Header';
 import { Sidebar } from './components/layout/Sidebar';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
@@ -41,7 +41,7 @@ export const App: React.FC = () => {
   }
 
   return (
-    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <div className="min-h-screen bg-slate-50 dark:bg-navy-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors selection:bg-copper-500 selection:text-white">
         <Header onToggleSidebar={() => setIsSidebarOpen(prev => !prev)} />
 
@@ -65,7 +65,7 @@ export const App: React.FC = () => {
         {/* Thumb-friendly Mobile Bottom Navigation */}
         <MobileBottomNav onOpenMenu={() => setIsSidebarOpen(true)} />
       </div>
-    </BrowserRouter>
+    </HashRouter>
   );
 };
 
