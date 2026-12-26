@@ -69,9 +69,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                 <span className="font-bold text-slate-900 dark:text-white text-sm block leading-tight truncate">
                   Smart Joint Monitor
                 </span>
-                <span className="text-[10px] text-copper-600 dark:text-copper-400 font-mono block">
-                  B.Tech EEE Capstone
-                </span>
               </div>
             </div>
             <button

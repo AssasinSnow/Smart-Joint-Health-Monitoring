@@ -45,7 +45,7 @@ export const ProjectInfoPage: React.FC = () => {
         <div className="flex items-center gap-2 mb-2">
           <BookOpen className="w-5 h-5 text-copper-500" />
           <span className="text-xs font-mono font-bold uppercase tracking-wider text-copper-500">
-            B.Tech Electrical &amp; Electronics Engineering (EEE) Final-Year Capstone Project
+            System Architecture &amp; Technical Overview
           </span>
         </div>
         <h2 className="text-2xl font-bold text-slate-900 dark:text-white">

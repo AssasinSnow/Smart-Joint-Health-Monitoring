@@ -21,7 +21,7 @@ export const MaintenanceRecordsPage: React.FC = () => {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [formData, setFormData] = useState({
-    inspectorName: 'EEE Capstone Student',
+    inspectorName: 'Field Engineer',
     priorityAtService: 'P4_ROUTINE' as MaintenancePriority,
     torqueApplied_Nm: 45.0,
     contactForceBefore_N: currentPoint?.force_N ?? 11500,
@@ -118,7 +118,7 @@ export const MaintenanceRecordsPage: React.FC = () => {
 
       {/* Print-Only Laboratory Header */}
       <div className="hidden print:block p-4 border-b border-black mb-4">
-        <h1 className="text-2xl font-bold">B.TECH FINAL-YEAR PROJECT: SMART JOINT MONITOR</h1>
+        <h1 className="text-2xl font-bold">SMART JOINT MONITOR: MAINTENANCE RECORD</h1>
         <p className="text-sm">Bolted Copper Busbar Health &amp; Maintenance Record Log</p>
         <p className="text-xs text-gray-600">Generated: {new Date().toLocaleString()}</p>
       </div>

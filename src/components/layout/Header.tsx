@@ -58,9 +58,6 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
           <div className="min-w-0 truncate">
             <h1 className="text-sm sm:text-base lg:text-lg font-bold text-slate-900 dark:text-white leading-tight flex items-center gap-1.5 truncate">
               <span className="truncate">Smart Joint Monitor</span>
-              <span className="hidden md:inline-block text-[10px] font-mono font-medium px-1.5 py-0.5 rounded bg-copper-500/10 text-copper-600 dark:text-copper-400 border border-copper-500/20 flex-shrink-0">
-                B.Tech EEE
-              </span>
             </h1>
             <p className="hidden md:block text-xs text-slate-400 dark:text-slate-400 truncate">
               Bolted Copper Busbar Health &amp; Predictive Telemetry

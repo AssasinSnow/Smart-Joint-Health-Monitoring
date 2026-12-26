@@ -81,7 +81,7 @@ const INITIAL_RECORDS: MaintenanceRecord[] = [
   {
     id: 'rec-01',
     timestamp: Date.now() - 86400000 * 2, // 2 days ago
-    inspectorName: 'EEE Capstone Team 04',
+    inspectorName: 'Substation Maintenance Team',
     priorityAtService: 'P4_ROUTINE',
     torqueApplied_Nm: 45.0,
     contactForceBefore_N: 11200,

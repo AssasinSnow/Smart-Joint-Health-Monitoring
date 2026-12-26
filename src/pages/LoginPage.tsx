@@ -94,9 +94,6 @@ export const LoginPage: React.FC = () => {
             <div className="flex items-center gap-3.5">
               <AppLogo className="w-12 h-12 sm:w-14 sm:h-14 flex-shrink-0 shadow-lg shadow-copper-500/20" />
               <div className="min-w-0">
-                <span className="inline-block text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-copper-500/20 text-copper-300 border border-copper-500/30 mb-1">
-                  B.Tech EEE Capstone
-                </span>
                 <h1 className="text-xl font-bold tracking-tight text-white truncate">
                   Smart Joint Monitor
                 </h1>
