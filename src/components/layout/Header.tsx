@@ -3,7 +3,7 @@ import { useJointStore } from '../../store/useJointStore';
 import { StatusBadge } from '../common/StatusBadge';
 import { AppLogo } from '../common/AppLogo';
 import { DownloadAppModal } from '../common/DownloadAppModal';
-import { Sun, Moon, Menu, Download, Zap, FlaskConical, Smartphone } from 'lucide-react';
+import { Sun, Moon, Menu, Download, Zap, FlaskConical, Smartphone, ShieldCheck, UserCheck, LogOut } from 'lucide-react';
 import { exportToCsv } from '../../lib/formatters';
 
 interface HeaderProps {
@@ -17,7 +17,9 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
     toggleTheme,
     connectionStatus,
     rollingHistory,
-    setTelemetryMode
+    setTelemetryMode,
+    currentUser,
+    logoutUser
   } = useJointStore();
 
   const [isDownloadOpen, setIsDownloadOpen] = useState(false);
@@ -146,6 +148,36 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
         >
           {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
         </button>
+
+        {/* Active Role Pill & Sign Out */}
+        {currentUser && (
+          <div className="flex items-center gap-1.5 pl-1.5 border-l border-slate-200 dark:border-navy-700">
+            <span
+              title={`${currentUser.displayName} (${currentUser.title})`}
+              className={`hidden xl:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-mono font-bold border ${
+                currentUser.role === 'admin'
+                  ? 'bg-copper-500/10 text-copper-600 dark:text-copper-400 border-copper-500/30'
+                  : 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/30'
+              }`}
+            >
+              {currentUser.role === 'admin' ? (
+                <ShieldCheck className="w-3.5 h-3.5" />
+              ) : (
+                <UserCheck className="w-3.5 h-3.5" />
+              )}
+              <span className="uppercase">{currentUser.role}</span>
+            </span>
+
+            <button
+              onClick={() => logoutUser()}
+              title="Switch Role / Sign Out"
+              aria-label="Sign out"
+              className="p-2 rounded-lg text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 bg-slate-100 dark:bg-navy-800 border border-slate-200 dark:border-navy-700 hover:bg-red-500/10 hover:border-red-500/30 transition-colors flex items-center justify-center min-w-[38px] min-h-[38px]"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Download App / APK Modal */}

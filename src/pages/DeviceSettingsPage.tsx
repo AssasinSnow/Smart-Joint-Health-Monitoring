@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useJointStore } from '../store/useJointStore';
 import { SafetyBanner } from '../components/layout/SafetyBanner';
 import { validateWeights } from '../lib/physics';
-import { Sliders, Camera, Save, Check, Wifi, Cpu, Settings2, Copy, CheckCheck, Code } from 'lucide-react';
+import { Sliders, Camera, Save, Check, Wifi, Cpu, Settings2, Copy, CheckCheck, Code, Lock } from 'lucide-react';
 
 export const DeviceSettingsPage: React.FC = () => {
   const {
@@ -10,8 +10,12 @@ export const DeviceSettingsPage: React.FC = () => {
     updateConfig,
     setTelemetryMode,
     setLiveProtocol,
-    snapshotCurrentAsBaseline
+    snapshotCurrentAsBaseline,
+    currentUser,
+    logoutUser
   } = useJointStore();
+
+  const isAdmin = currentUser?.role === 'admin';
 
   const [formConfig, setFormConfig] = useState(config);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -48,12 +52,14 @@ export const DeviceSettingsPage: React.FC = () => {
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isAdmin) return;
     updateConfig(() => formConfig);
     setSaveSuccess(true);
     setTimeout(() => setSaveSuccess(false), 2500);
   };
 
   const handleSnapshot = async () => {
+    if (!isAdmin) return;
     await snapshotCurrentAsBaseline();
     setFormConfig(prev => ({
       ...prev,
@@ -67,6 +73,28 @@ export const DeviceSettingsPage: React.FC = () => {
     <div className="space-y-6">
       {/* Mandatory Safety Notice */}
       <SafetyBanner />
+
+      {/* Read-Only Operator Access Banner */}
+      {!isAdmin && (
+        <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-2.5 text-xs text-amber-700 dark:text-amber-300">
+            <Lock className="w-4 h-4 flex-shrink-0 mt-0.5 sm:mt-0" />
+            <div>
+              <span className="font-bold">Operator Mode (Read-Only Settings): </span>
+              <span>
+                Modifying broker endpoints, JHI weights, fault thresholds, or calibration requires Administrator privileges.
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => logoutUser('admin')}
+            className="px-3 py-1.5 rounded-lg bg-copper-500 hover:bg-copper-600 text-white text-xs font-bold whitespace-nowrap self-start sm:self-center transition-colors"
+          >
+            Switch to Admin
+          </button>
+        </div>
+      )}
 
       {/* Page Header */}
       <div className="bg-white dark:bg-navy-800 rounded-2xl border border-slate-200 dark:border-navy-700 p-6 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -90,20 +118,21 @@ export const DeviceSettingsPage: React.FC = () => {
           )}
           <button
             onClick={handleSave}
-            disabled={!isWeightsValid}
+            disabled={!isWeightsValid || !isAdmin}
             className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-sm ${
-              isWeightsValid
+              isWeightsValid && isAdmin
                 ? 'bg-copper-500 hover:bg-copper-600 text-white'
                 : 'bg-slate-300 dark:bg-navy-700 text-slate-500 cursor-not-allowed'
             }`}
           >
-            <Save className="w-4 h-4" />
-            <span>Save Configuration</span>
+            {isAdmin ? <Save className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+            <span>{isAdmin ? 'Save Configuration' : 'Admin Required'}</span>
           </button>
         </div>
       </div>
 
       <form onSubmit={handleSave} className="space-y-6">
+        <fieldset disabled={!isAdmin} className="space-y-6 border-0 p-0 m-0 disabled:opacity-75">
         {/* SECTION 1: Telemetry Data Source Mode */}
         <div className="bg-white dark:bg-navy-800 rounded-xl border border-slate-200 dark:border-navy-700 p-5 shadow-sm">
           <div className="flex items-center gap-2 mb-3">
@@ -602,6 +631,7 @@ export const DeviceSettingsPage: React.FC = () => {
             </div>
           </div>
         </div>
+        </fieldset>
       </form>
     </div>
   );

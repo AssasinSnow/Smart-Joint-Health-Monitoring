@@ -15,8 +15,9 @@ import {
 } from 'lucide-react';
 
 export const MaintenanceRecordsPage: React.FC = () => {
-  const { maintenanceRecords, addMaintenanceRecord, deleteMaintenanceRecord, currentPoint } =
+  const { maintenanceRecords, addMaintenanceRecord, deleteMaintenanceRecord, currentPoint, currentUser } =
     useJointStore();
+  const isAdmin = currentUser?.role === 'admin';
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [formData, setFormData] = useState({
@@ -168,13 +169,15 @@ export const MaintenanceRecordsPage: React.FC = () => {
                     <span className="text-slate-400 block text-[10px]">Applied Torque:</span>
                     <span className="font-bold text-copper-500">{record.torqueApplied_Nm.toFixed(1)} N·m</span>
                   </div>
-                  <button
-                    onClick={() => deleteMaintenanceRecord(record.id)}
-                    title="Delete record"
-                    className="p-1.5 rounded text-slate-400 hover:text-red-500 hover:bg-slate-100 dark:hover:bg-navy-700 transition-colors"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  {isAdmin && (
+                    <button
+                      onClick={() => deleteMaintenanceRecord(record.id)}
+                      title="Delete record (Admin)"
+                      className="p-1.5 rounded text-slate-400 hover:text-red-500 hover:bg-slate-100 dark:hover:bg-navy-700 transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
               </div>
 

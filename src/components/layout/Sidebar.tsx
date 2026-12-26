@@ -10,7 +10,10 @@ import {
   BookOpen,
   X,
   Download,
-  ChevronRight
+  ChevronRight,
+  ShieldCheck,
+  UserCheck,
+  LogOut
 } from 'lucide-react';
 import { useJointStore } from '../../store/useJointStore';
 import { AppLogo } from '../common/AppLogo';
@@ -22,7 +25,7 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
-  const { alerts, currentPoint } = useJointStore();
+  const { alerts, currentPoint, currentUser, logoutUser } = useJointStore();
   const [isDownloadOpen, setIsDownloadOpen] = useState(false);
   const unacknowledgedCount = alerts.filter(a => !a.acknowledged).length;
 
@@ -145,8 +148,50 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
           </div>
         </div>
 
-        {/* Busbar telemetry quick status footer */}
-        <div className="p-4 m-3 sm:m-4 rounded-xl bg-slate-50 dark:bg-navy-800/60 border border-slate-200 dark:border-navy-700/80 mb-6 lg:mb-4">
+        {/* Signed-in Account + Busbar telemetry footer */}
+        <div className="space-y-3 m-3 sm:m-4 mb-6 lg:mb-4">
+          {currentUser && (
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-navy-800/80 border border-slate-200 dark:border-navy-700">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div
+                    className={`p-1.5 rounded-lg flex-shrink-0 ${
+                      currentUser.role === 'admin'
+                        ? 'bg-copper-500/15 text-copper-500'
+                        : 'bg-cyan-500/15 text-cyan-500'
+                    }`}
+                  >
+                    {currentUser.role === 'admin' ? (
+                      <ShieldCheck className="w-4 h-4" />
+                    ) : (
+                      <UserCheck className="w-4 h-4" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-800 dark:text-white truncate">
+                      {currentUser.displayName}
+                    </div>
+                    <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-slate-400">
+                      Role: {currentUser.role}
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  logoutUser(currentUser.role === 'admin' ? 'operator' : 'admin');
+                }}
+                className="w-full py-1.5 px-2.5 rounded-lg bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-700 hover:border-red-500/40 text-slate-700 dark:text-slate-200 hover:text-red-500 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Switch Role / Sign Out</span>
+              </button>
+            </div>
+          )}
+
+          <div className="p-4 rounded-xl bg-slate-50 dark:bg-navy-800/60 border border-slate-200 dark:border-navy-700/80">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300 mb-2">
             <span>Busbar Phase A</span>
             <span className="font-mono text-copper-500 font-bold">M10 Cu</span>
@@ -172,6 +217,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
               </span>
             </div>
           </div>
+        </div>
         </div>
       </aside>
 

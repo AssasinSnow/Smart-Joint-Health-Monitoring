@@ -17,7 +17,8 @@ export const DashboardPage: React.FC = () => {
     activeScenario,
     setDemoScenario,
     acknowledgeAlert,
-    snapshotCurrentAsBaseline
+    snapshotCurrentAsBaseline,
+    currentUser
   } = useJointStore();
 
   // Extract rolling sparkline data series
@@ -93,6 +94,7 @@ export const DashboardPage: React.FC = () => {
             onSelectScenario={setDemoScenario}
             onSnapshotBaseline={snapshotCurrentAsBaseline}
             onExportCsv={handleExportCsv}
+            canSnapshotBaseline={currentUser?.role === 'admin'}
           />
         </div>
       </div>

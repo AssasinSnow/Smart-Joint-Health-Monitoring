@@ -16,6 +16,8 @@ import { demoTelemetryGenerator } from '../services/demoGenerator';
 import { MqttTelemetryAdapter } from '../services/mqttService';
 import { HttpTelemetryAdapter } from '../services/httpService';
 import { ITelemetryAdapter } from '../services/telemetryAdapter';
+import { AuthUser, UserRole } from '../types/auth';
+import { authenticateRole, loadStoredSession, saveStoredSession } from '../lib/auth';
 
 const INITIAL_CONFIG: AppConfig = {
   mode: 'demo',
@@ -93,6 +95,10 @@ const INITIAL_RECORDS: MaintenanceRecord[] = [
 ];
 
 export interface JointStoreState {
+  // Authentication & Role Access
+  currentUser: AuthUser | null;
+  preferredLoginRole: UserRole;
+
   // App Config & Mode
   config: AppConfig;
   isDarkMode: boolean;
@@ -113,6 +119,10 @@ export interface JointStoreState {
   alerts: AlertItem[];
   checklist: MaintenanceChecklistItem[];
   maintenanceRecords: MaintenanceRecord[];
+
+  // Auth Actions
+  loginUser: (role: UserRole, username: string, password: string, remember?: boolean) => { ok: boolean; error?: string };
+  logoutUser: (nextPreferredRole?: UserRole) => void;
 
   // Actions
   toggleTheme: () => void;
@@ -150,6 +160,8 @@ let unsubscribeAdapterData: (() => void) | null = null;
 let unsubscribeAdapterStatus: (() => void) | null = null;
 
 export const useJointStore = create<JointStoreState>((set, get) => ({
+  currentUser: loadStoredSession(),
+  preferredLoginRole: 'operator',
   config: INITIAL_CONFIG,
   isDarkMode: true,
   isStreamingPaused: false,
@@ -176,6 +188,28 @@ export const useJointStore = create<JointStoreState>((set, get) => ({
   alerts: [],
   checklist: INITIAL_CHECKLIST,
   maintenanceRecords: INITIAL_RECORDS,
+
+  loginUser: (role, username, password, remember = true) => {
+    const result = authenticateRole(role, username, password);
+    if (!result.ok) {
+      return { ok: false, error: result.error };
+    }
+    if (remember) {
+      saveStoredSession(result.user);
+    } else {
+      saveStoredSession(null);
+    }
+    set({ currentUser: result.user, preferredLoginRole: role });
+    return { ok: true };
+  },
+
+  logoutUser: (nextPreferredRole) => {
+    saveStoredSession(null);
+    set(state => ({
+      currentUser: null,
+      preferredLoginRole: nextPreferredRole ?? state.currentUser?.role ?? 'operator'
+    }));
+  },
 
   toggleTheme: () => {
     set(state => {

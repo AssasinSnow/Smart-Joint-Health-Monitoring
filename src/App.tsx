@@ -10,12 +10,13 @@ import { AlertsPage } from './pages/AlertsPage';
 import { DeviceSettingsPage } from './pages/DeviceSettingsPage';
 import { MaintenanceRecordsPage } from './pages/MaintenanceRecordsPage';
 import { ProjectInfoPage } from './pages/ProjectInfoPage';
+import { LoginPage } from './pages/LoginPage';
 import { useJointStore } from './store/useJointStore';
 import { initNativeMobile, updateNativeStatusBar } from './lib/capacitor';
 
 export const App: React.FC = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const { initStore, isDarkMode } = useJointStore();
+  const { initStore, isDarkMode, currentUser } = useJointStore();
 
   useEffect(() => {
     // Set initial dark mode class
@@ -34,6 +35,10 @@ export const App: React.FC = () => {
     // Initialize native mobile splash screen and theme
     initNativeMobile(isDarkMode);
   }, [initStore]);
+
+  if (!currentUser) {
+    return <LoginPage />;
+  }
 
   return (
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
