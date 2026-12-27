@@ -10,6 +10,7 @@ import { AlertsPage } from './pages/AlertsPage';
 import { DeviceSettingsPage } from './pages/DeviceSettingsPage';
 import { MaintenanceRecordsPage } from './pages/MaintenanceRecordsPage';
 import { ProjectInfoPage } from './pages/ProjectInfoPage';
+import { SubstationsPage } from './pages/SubstationsPage';
 import { LoginPage } from './pages/LoginPage';
 import { useJointStore } from './store/useJointStore';
 import { initNativeMobile, updateNativeStatusBar } from './lib/capacitor';
@@ -52,6 +53,7 @@ export const App: React.FC = () => {
             <Routes>
               <Route path="/" element={<DashboardPage />} />
               <Route path="/live" element={<LiveMonitoringPage />} />
+              <Route path="/substations" element={<SubstationsPage />} />
               <Route path="/predictive" element={<PredictiveMaintenancePage />} />
               <Route path="/alerts" element={<AlertsPage />} />
               <Route path="/settings" element={<DeviceSettingsPage />} />

@@ -3,6 +3,7 @@ import { ProcessedTelemetryPoint } from '../types/telemetry';
 import { AlertItem } from '../types/alerts';
 import { MaintenanceRecord } from '../types/maintenance';
 import { JointBaselines } from '../types/config';
+import { SubstationDiagram } from '../types/substation';
 
 export interface SavedBaseline {
   id: string;
@@ -16,6 +17,7 @@ export class SmartJointDatabase extends Dexie {
   alerts!: Table<AlertItem, string>;
   maintenance!: Table<MaintenanceRecord, string>;
   baselines!: Table<SavedBaseline, string>;
+  substations!: Table<SubstationDiagram, string>;
 
   constructor() {
     super('SmartJointMonitorDB');
@@ -24,6 +26,13 @@ export class SmartJointDatabase extends Dexie {
       alerts: 'id, timestamp, severity, faultCode, acknowledged, resolved',
       maintenance: 'id, timestamp, priorityAtService, inspectorName',
       baselines: 'id, capturedAt, label'
+    });
+    this.version(2).stores({
+      telemetry: '++id, timestamp, jhi, status',
+      alerts: 'id, timestamp, severity, faultCode, acknowledged, resolved',
+      maintenance: 'id, timestamp, priorityAtService, inspectorName',
+      baselines: 'id, capturedAt, label',
+      substations: 'id, code, updatedAt'
     });
   }
 }

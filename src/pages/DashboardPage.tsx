@@ -5,7 +5,8 @@ import { SensorCard } from '../components/dashboard/SensorCard';
 import { DerivedCards } from '../components/dashboard/DerivedCards';
 import { RecentAlertsCard } from '../components/dashboard/RecentAlertsCard';
 import { QuickActionsCard } from '../components/dashboard/QuickActionsCard';
-import { Zap, Activity, Scale, Thermometer } from 'lucide-react';
+import { Zap, Activity, Scale, Thermometer, Network, ArrowRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { exportToCsv } from '../lib/formatters';
 
 export const DashboardPage: React.FC = () => {
@@ -18,8 +19,14 @@ export const DashboardPage: React.FC = () => {
     setDemoScenario,
     acknowledgeAlert,
     snapshotCurrentAsBaseline,
-    currentUser
+    currentUser,
+    substations,
+    activeSubstationId,
+    activeFaults
   } = useJointStore();
+
+  const activeSubstation =
+    substations.find(s => s.id === activeSubstationId) || substations[0];
 
   // Extract rolling sparkline data series
   const vDropHistory = rollingHistory.map(p => p.vDrop_mV);
@@ -66,6 +73,50 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-4 sm:space-y-6">
+      {/* Active Substation Line Status Quick Strip */}
+      {activeSubstation && (
+        <div
+          className={`rounded-xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            activeFaults.hasActiveFaults
+              ? 'bg-red-500/10 border-red-500/40'
+              : 'bg-white dark:bg-navy-800 border-slate-200 dark:border-navy-700'
+          }`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className={`p-2 rounded-lg flex-shrink-0 ${
+                activeFaults.hasActiveFaults
+                  ? 'bg-red-500/20 text-red-500 animate-pulse'
+                  : 'bg-copper-500/10 text-copper-500'
+              }`}
+            >
+              <Network className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2 truncate">
+                <span className="truncate">{activeSubstation.name}</span>
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-navy-900 text-slate-500">
+                  {activeSubstation.code}
+                </span>
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                {activeFaults.hasActiveFaults && activeFaults.primaryFault
+                  ? `Line Fault: ${activeFaults.primaryFault.faultCode} — ${activeFaults.primaryFault.title}`
+                  : `${activeSubstation.nodes.length} nodes · ${activeSubstation.connections.length} busbar connections · Lines Normal`}
+              </div>
+            </div>
+          </div>
+
+          <Link
+            to="/substations"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-copper-500 hover:bg-copper-600 text-white text-xs font-bold whitespace-nowrap transition-colors shadow-sm"
+          >
+            <span>Open Busbar Diagram</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      )}
+
       {/* Top Hero Section: JHI Gauge & Quick Status Overview */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
         <div className="lg:col-span-7 xl:col-span-8">

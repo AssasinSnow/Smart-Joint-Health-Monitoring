@@ -18,6 +18,8 @@ import { HttpTelemetryAdapter } from '../services/httpService';
 import { ITelemetryAdapter } from '../services/telemetryAdapter';
 import { AuthUser, UserRole } from '../types/auth';
 import { authenticateRole, loadStoredSession, saveStoredSession } from '../lib/auth';
+import { SubstationDiagram } from '../types/substation';
+import { DEFAULT_SUBSTATIONS } from '../lib/substationPresets';
 
 const INITIAL_CONFIG: AppConfig = {
   mode: 'demo',
@@ -120,6 +122,10 @@ export interface JointStoreState {
   checklist: MaintenanceChecklistItem[];
   maintenanceRecords: MaintenanceRecord[];
 
+  // Substation Busbar Diagrams
+  substations: SubstationDiagram[];
+  activeSubstationId: string;
+
   // Auth Actions
   loginUser: (role: UserRole, username: string, password: string, remember?: boolean) => { ok: boolean; error?: string };
   logoutUser: (nextPreferredRole?: UserRole) => void;
@@ -147,6 +153,11 @@ export interface JointStoreState {
 
   // Baseline Action
   snapshotCurrentAsBaseline: () => Promise<void>;
+
+  // Substation Diagram Actions
+  setActiveSubstation: (id: string) => void;
+  saveSubstation: (diagram: SubstationDiagram) => Promise<void>;
+  deleteSubstation: (id: string) => Promise<void>;
 
   // Lifecycle
   initStore: () => Promise<void>;
@@ -188,6 +199,8 @@ export const useJointStore = create<JointStoreState>((set, get) => ({
   alerts: [],
   checklist: INITIAL_CHECKLIST,
   maintenanceRecords: INITIAL_RECORDS,
+  substations: DEFAULT_SUBSTATIONS,
+  activeSubstationId: DEFAULT_SUBSTATIONS[0].id,
 
   loginUser: (role, username, password, remember = true) => {
     const result = authenticateRole(role, username, password);
@@ -414,6 +427,44 @@ export const useJointStore = create<JointStoreState>((set, get) => ({
     });
   },
 
+  setActiveSubstation: (id: string) => {
+    set({ activeSubstationId: id });
+  },
+
+  saveSubstation: async (diagram: SubstationDiagram) => {
+    const updated: SubstationDiagram = { ...diagram, updatedAt: Date.now() };
+    try {
+      await db.substations.put(updated);
+    } catch {
+      // Ignore IndexedDB unavailability
+    }
+    set(state => {
+      const exists = state.substations.some(s => s.id === updated.id);
+      const nextList = exists
+        ? state.substations.map(s => (s.id === updated.id ? updated : s))
+        : [updated, ...state.substations];
+      return {
+        substations: nextList,
+        activeSubstationId: updated.id
+      };
+    });
+  },
+
+  deleteSubstation: async (id: string) => {
+    const { substations, activeSubstationId } = get();
+    if (substations.length <= 1) return;
+    try {
+      await db.substations.delete(id);
+    } catch {
+      // Ignore IndexedDB unavailability
+    }
+    const remaining = substations.filter(s => s.id !== id);
+    set({
+      substations: remaining,
+      activeSubstationId: activeSubstationId === id ? remaining[0].id : activeSubstationId
+    });
+  },
+
   initStore: async () => {
     // Hydrate from Dexie
     try {
@@ -428,11 +479,23 @@ export const useJointStore = create<JointStoreState>((set, get) => ({
       if (dbAlerts.length > 0) {
         set({ alerts: dbAlerts });
       }
+
+      const dbSubstations = await db.substations.orderBy('updatedAt').reverse().toArray();
+      if (dbSubstations.length > 0) {
+        set({
+          substations: dbSubstations,
+          activeSubstationId: dbSubstations[0].id
+        });
+      } else {
+        await db.substations.bulkPut(DEFAULT_SUBSTATIONS);
+      }
     } catch {
       // IndexedDB hydration fallback
     }
 
-    // Connect to demo adapter out-of-the-box
+    // Connect to demo adapter out-of-the-box (avoid duplicate listeners)
+    if (unsubscribeAdapterData) unsubscribeAdapterData();
+    if (unsubscribeAdapterStatus) unsubscribeAdapterStatus();
     unsubscribeAdapterData = currentAdapter.onData(packet => {
       get().ingestPacket(packet);
     });

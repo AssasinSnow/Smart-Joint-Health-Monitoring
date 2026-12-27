@@ -13,7 +13,8 @@ import {
   ChevronRight,
   ShieldCheck,
   UserCheck,
-  LogOut
+  LogOut,
+  Network
 } from 'lucide-react';
 import { useJointStore } from '../../store/useJointStore';
 import { AppLogo } from '../common/AppLogo';
@@ -25,13 +26,19 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
-  const { alerts, currentPoint, currentUser, logoutUser } = useJointStore();
+  const { alerts, currentPoint, currentUser, logoutUser, activeFaults } = useJointStore();
   const [isDownloadOpen, setIsDownloadOpen] = useState(false);
   const unacknowledgedCount = alerts.filter(a => !a.acknowledged).length;
 
   const navItems = [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/live', label: 'Live Monitoring', icon: Activity },
+    {
+      to: '/substations',
+      label: 'Substation Diagrams',
+      icon: Network,
+      badge: activeFaults.hasActiveFaults ? activeFaults.detectedFaults.length : undefined
+    },
     { to: '/predictive', label: 'Predictive Health', icon: TrendingUp },
     {
       to: '/alerts',
