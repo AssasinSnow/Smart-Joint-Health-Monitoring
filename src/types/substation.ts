@@ -2,13 +2,17 @@ export type SubstationNodeType =
   | 'incomer'
   | 'busbar'
   | 'breaker'
+  | 'isolator'
   | 'joint'
   | 'feeder'
   | 'transformer';
 
 export type TelemetryBindingMode = 'primary_live' | 'standby_healthy';
 
+export type BusColorTier = 'cyan' | 'magenta' | 'blue' | 'green' | 'copper';
+
 export type SubstationTemplateKey =
+  | 'scada_multi_bus'
   | 'single_busbar'
   | 'double_busbar'
   | 'ring_main'
@@ -18,10 +22,12 @@ export interface SubstationNode {
   id: string;
   type: SubstationNodeType;
   label: string;
+  codeNum?: string;
   x: number;
   y: number;
   width?: number;
   ratedAmps?: number;
+  colorTier?: BusColorTier;
   telemetryBinding?: TelemetryBindingMode;
   specs?: string;
 }

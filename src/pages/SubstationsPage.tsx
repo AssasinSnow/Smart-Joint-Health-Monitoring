@@ -20,6 +20,7 @@ import {
 import { useJointStore } from '../store/useJointStore';
 import { SubstationCanvas } from '../components/substation/SubstationCanvas';
 import {
+  BusColorTier,
   SubstationDiagram,
   SubstationNode,
   SubstationNodeType,
@@ -127,22 +128,25 @@ export const SubstationsPage: React.FC = () => {
     if (!isAdmin || !isEditing) return;
     const count = draftDiagram.nodes.filter(n => n.type === type).length + 1;
     const defaultLabels: Record<SubstationNodeType, string> = {
-      busbar: `Busbar Section ${count}`,
+      busbar: `Bus ${count}`,
       joint: `Bolted Joint J${count}`,
-      breaker: `Breaker CB-${count}`,
-      incomer: `Grid Incomer ${count}`,
-      feeder: `Feeder Bay ${count}`,
-      transformer: `Transformer TX-${count}`
+      breaker: `CB-${count}`,
+      isolator: `Tie ${count}`,
+      incomer: `Grid Feed ${count}`,
+      feeder: `AL-${100 + count}`,
+      transformer: `TR-${count}`
     };
 
     const newNode: SubstationNode = {
       id: `n-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       type,
       label: defaultLabels[type],
+      codeNum: type === 'busbar' ? '11.0' : `${count}`,
       x: 450,
       y: type === 'busbar' ? 220 : 120 + ((count * 40) % 240),
       width: type === 'busbar' ? 420 : undefined,
       ratedAmps: 250,
+      colorTier: type === 'joint' ? 'magenta' : 'cyan',
       telemetryBinding:
         type === 'joint'
           ? draftDiagram.nodes.some(n => n.telemetryBinding === 'primary_live')
@@ -430,6 +434,7 @@ export const SubstationsPage: React.FC = () => {
                 ['busbar', '+ Busbar'],
                 ['joint', '+ Smart Joint'],
                 ['breaker', '+ Breaker'],
+                ['isolator', '+ Isolator'],
                 ['incomer', '+ Incomer'],
                 ['feeder', '+ Feeder'],
                 ['transformer', '+ Transformer']
@@ -535,7 +540,7 @@ export const SubstationsPage: React.FC = () => {
                       <span>Remove Node</span>
                     </button>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                     <div>
                       <label className="text-slate-400 block mb-1">Label:</label>
                       <input
@@ -546,15 +551,30 @@ export const SubstationsPage: React.FC = () => {
                       />
                     </div>
                     <div>
-                      <label className="text-slate-400 block mb-1">Rated Current (A):</label>
+                      <label className="text-slate-400 block mb-1">SCADA Tag / Value:</label>
                       <input
-                        type="number"
-                        value={selectedNode.ratedAmps ?? 250}
+                        type="text"
+                        value={selectedNode.codeNum ?? ''}
+                        onChange={e => handleUpdateSelectedNode({ codeNum: e.target.value })}
+                        placeholder="e.g. 135.3 or CB-4"
+                        className="w-full rounded-lg bg-slate-50 dark:bg-navy-900 border border-slate-200 dark:border-navy-700 p-2 text-slate-900 dark:text-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-slate-400 block mb-1">Bus / Line Color:</label>
+                      <select
+                        value={selectedNode.colorTier || 'cyan'}
                         onChange={e =>
-                          handleUpdateSelectedNode({ ratedAmps: Number(e.target.value) })
+                          handleUpdateSelectedNode({ colorTier: e.target.value as BusColorTier })
                         }
                         className="w-full rounded-lg bg-slate-50 dark:bg-navy-900 border border-slate-200 dark:border-navy-700 p-2 text-slate-900 dark:text-white"
-                      />
+                      >
+                        <option value="cyan">Cyan (HV Main)</option>
+                        <option value="magenta">Magenta (Dist Bus)</option>
+                        <option value="blue">Blue (Sub Bus)</option>
+                        <option value="green">Green (Tie Bus)</option>
+                        <option value="copper">Copper Accent</option>
+                      </select>
                     </div>
                     {selectedNode.type === 'joint' ? (
                       <div>
@@ -882,6 +902,7 @@ export const SubstationsPage: React.FC = () => {
                   }
                   className="w-full rounded-xl bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-700 p-2.5 text-slate-900 dark:text-white"
                 >
+                  <option value="scada_multi_bus">SCADA Multi-Voltage SLD (Multi-Bus)</option>
                   <option value="single_busbar">Single Busbar (3-Feeder Radial)</option>
                   <option value="double_busbar">Double Busbar (Main &amp; Transfer Coupler)</option>
                   <option value="ring_main">Ring Main Unit (Dual Incomer Loop)</option>

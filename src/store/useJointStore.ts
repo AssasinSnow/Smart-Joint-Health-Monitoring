@@ -482,10 +482,20 @@ export const useJointStore = create<JointStoreState>((set, get) => ({
 
       const dbSubstations = await db.substations.orderBy('updatedAt').reverse().toArray();
       if (dbSubstations.length > 0) {
-        set({
-          substations: dbSubstations,
-          activeSubstationId: dbSubstations[0].id
-        });
+        const hasMasterScada = dbSubstations.some(s => s.id === DEFAULT_SUBSTATIONS[0].id);
+        if (!hasMasterScada) {
+          const master = { ...DEFAULT_SUBSTATIONS[0], updatedAt: Date.now() };
+          await db.substations.put(master);
+          set({
+            substations: [master, ...dbSubstations],
+            activeSubstationId: master.id
+          });
+        } else {
+          set({
+            substations: dbSubstations,
+            activeSubstationId: dbSubstations[0].id
+          });
+        }
       } else {
         await db.substations.bulkPut(DEFAULT_SUBSTATIONS);
       }

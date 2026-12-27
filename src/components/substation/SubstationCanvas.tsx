@@ -2,7 +2,8 @@ import React, { useRef, useState } from 'react';
 import {
   SubstationDiagram,
   SubstationNode,
-  SubstationConnection
+  SubstationConnection,
+  BusColorTier
 } from '../../types/substation';
 import { ProcessedTelemetryPoint } from '../../types/telemetry';
 import { FaultClassificationResult } from '../../types/alerts';
@@ -24,6 +25,14 @@ interface SubstationCanvasProps {
 
 export type LineSeverity = 'HEALTHY' | 'WARNING' | 'CRITICAL' | 'DEENERGIZED';
 
+const TIER_PALETTE: Record<BusColorTier, { line: string; bar: string; text: string }> = {
+  cyan: { line: '#0284C7', bar: '#00B8FF', text: '#38BDF8' },
+  magenta: { line: '#DB2777', bar: '#F43F9E', text: '#F472B6' },
+  blue: { line: '#2563EB', bar: '#3B82F6', text: '#60A5FA' },
+  green: { line: '#16A34A', bar: '#22C55E', text: '#4ADE80' },
+  copper: { line: '#D97706', bar: '#F59E0B', text: '#FBBF24' }
+};
+
 export const SubstationCanvas: React.FC<SubstationCanvasProps> = ({
   diagram,
   currentPoint,
@@ -41,13 +50,18 @@ export const SubstationCanvas: React.FC<SubstationCanvasProps> = ({
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
 
-  // Determine overall severity of primary live telemetry stream
   const primaryFaultSeverity: LineSeverity = (() => {
     if (!currentPoint) return 'HEALTHY';
-    if (activeFaults.detectedFaults.some(f => f.severity === 'CRITICAL') || currentPoint.status === 'CRITICAL') {
+    if (
+      activeFaults.detectedFaults.some(f => f.severity === 'CRITICAL') ||
+      currentPoint.status === 'CRITICAL'
+    ) {
       return 'CRITICAL';
     }
-    if (activeFaults.detectedFaults.some(f => f.severity === 'WARNING') || currentPoint.status === 'WARNING') {
+    if (
+      activeFaults.detectedFaults.some(f => f.severity === 'WARNING') ||
+      currentPoint.status === 'WARNING'
+    ) {
       return 'WARNING';
     }
     if (currentPoint.current_A < 1.0) {
@@ -62,16 +76,20 @@ export const SubstationCanvas: React.FC<SubstationCanvasProps> = ({
       .map(n => n.id)
   );
 
-  // Identify busbars directly connected to a faulted live joint (overload/critical path highlight)
+  // Propagate fault highlight to busbars connected directly to a faulted live joint
   const affectedBusbarIds = new Set<string>();
+  const affectedBreakerIds = new Set<string>();
   if (primaryFaultSeverity === 'CRITICAL' || primaryFaultSeverity === 'WARNING') {
     for (const conn of diagram.connections) {
       const touchesLive = liveJointIds.has(conn.fromId) || liveJointIds.has(conn.toId);
       if (!touchesLive) continue;
       const otherId = liveJointIds.has(conn.fromId) ? conn.toId : conn.fromId;
       const otherNode = diagram.nodes.find(n => n.id === otherId);
-      if (otherNode?.type === 'busbar' && activeFaults.primaryFault?.faultCode === 'FLT_OVERLOAD') {
+      if (otherNode?.type === 'busbar') {
         affectedBusbarIds.add(otherNode.id);
+      }
+      if (otherNode?.type === 'breaker') {
+        affectedBreakerIds.add(otherNode.id);
       }
     }
   }
@@ -83,12 +101,8 @@ export const SubstationCanvas: React.FC<SubstationCanvasProps> = ({
     if (node.type === 'busbar' && affectedBusbarIds.has(node.id)) {
       return primaryFaultSeverity;
     }
-    if (
-      node.type === 'breaker' &&
-      primaryFaultSeverity === 'CRITICAL' &&
-      activeFaults.primaryFault?.faultCode === 'FLT_OVERLOAD'
-    ) {
-      return 'CRITICAL';
+    if (node.type === 'breaker' && affectedBreakerIds.has(node.id)) {
+      return primaryFaultSeverity;
     }
     return currentPoint && currentPoint.current_A < 1.0 ? 'DEENERGIZED' : 'HEALTHY';
   };
@@ -106,15 +120,24 @@ export const SubstationCanvas: React.FC<SubstationCanvasProps> = ({
     return currentPoint && currentPoint.current_A < 1.0 ? 'DEENERGIZED' : 'HEALTHY';
   };
 
+  const getConnectionPalette = (conn: SubstationConnection, from: SubstationNode, to: SubstationNode) => {
+    const sev = getConnectionSeverity(conn);
+    if (sev === 'CRITICAL') return { stroke: '#EF4444', faulted: true, sev };
+    if (sev === 'WARNING') return { stroke: '#F59E0B', faulted: true, sev };
+    if (sev === 'DEENERGIZED') return { stroke: '#475569', faulted: false, sev };
+
+    const tier: BusColorTier = to.colorTier || from.colorTier || 'cyan';
+    return { stroke: TIER_PALETTE[tier].line, faulted: false, sev };
+  };
+
   const toSvgCoords = (clientX: number, clientY: number) => {
     const svg = svgRef.current;
     if (!svg) return { x: 450, y: 240 };
     const rect = svg.getBoundingClientRect();
     const rawX = ((clientX - rect.left) / rect.width) * 900;
     const rawY = ((clientY - rect.top) / rect.height) * 480;
-    // Snap to 10px grid and clamp inside safe margins
-    const x = Math.max(55, Math.min(845, Math.round(rawX / 10) * 10));
-    const y = Math.max(35, Math.min(445, Math.round(rawY / 10) * 10));
+    const x = Math.max(40, Math.min(860, Math.round(rawX / 5) * 5));
+    const y = Math.max(25, Math.min(455, Math.round(rawY / 5) * 5));
     return { x, y };
   };
 
@@ -128,33 +151,19 @@ export const SubstationCanvas: React.FC<SubstationCanvasProps> = ({
     if (draggingId) setDraggingId(null);
   };
 
-  const getColorForSeverity = (sev: LineSeverity) => {
-    switch (sev) {
-      case 'CRITICAL':
-        return { stroke: '#EF4444', glow: 'rgba(239, 68, 68, 0.35)', text: '#FCA5A5', badge: '#DC2626' };
-      case 'WARNING':
-        return { stroke: '#F59E0B', glow: 'rgba(245, 158, 11, 0.3)', text: '#FDE68A', badge: '#D97706' };
-      case 'DEENERGIZED':
-        return { stroke: '#64748B', glow: 'transparent', text: '#94A3B8', badge: '#475569' };
-      case 'HEALTHY':
-      default:
-        return { stroke: '#10B981', glow: 'rgba(16, 185, 129, 0.25)', text: '#6EE7B7', badge: '#059669' };
-    }
-  };
-
-  // Compute orthogonal SLD path between two nodes (smart vertical tap onto busbars)
+  // Orthogonal SCADA tap routing
   const buildConnectionPath = (from: SubstationNode, to: SubstationNode) => {
     let x1 = from.x;
-    let y1 = from.y;
+    const y1 = from.y;
     let x2 = to.x;
-    let y2 = to.y;
+    const y2 = to.y;
 
     if (from.type === 'busbar') {
-      const halfW = (from.width || 420) / 2 - 20;
+      const halfW = (from.width || 420) / 2 - 14;
       x1 = Math.max(from.x - halfW, Math.min(from.x + halfW, to.x));
     }
     if (to.type === 'busbar') {
-      const halfW = (to.width || 420) / 2 - 20;
+      const halfW = (to.width || 420) / 2 - 14;
       x2 = Math.max(to.x - halfW, Math.min(to.x + halfW, from.x));
     }
 
@@ -164,28 +173,32 @@ export const SubstationCanvas: React.FC<SubstationCanvasProps> = ({
         ? `M ${x1} ${y1} L ${x2} ${y2}`
         : `M ${x1} ${y1} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${y2}`;
 
-    return { d, labelX: (x1 + x2) / 2, labelY: midY };
+    return { d, x1, y1, x2, y2, labelX: (x1 + x2) / 2, labelY: midY };
   };
 
   return (
-    <div className="w-full bg-slate-950 rounded-2xl border border-slate-800 overflow-hidden shadow-inner select-none relative">
-      {/* Top Canvas Hint Bar */}
-      <div className="px-3 py-2 bg-navy-900/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
-        <div className="flex items-center gap-3 text-slate-300">
-          <span className="font-bold text-copper-400">{diagram.code}</span>
-          <span className="text-slate-400 hidden sm:inline">|</span>
+    <div className="w-full bg-[#02060B] rounded-2xl border border-slate-800 overflow-hidden shadow-2xl select-none relative">
+      {/* Top SCADA Telemetry Legend */}
+      <div className="px-3.5 py-2 bg-[#060D17] border-b border-slate-800/90 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+        <div className="flex items-center gap-2.5 text-slate-300">
+          <span className="inline-block w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+          <span className="font-bold text-cyan-300">{diagram.code}</span>
+          <span className="text-slate-600">|</span>
           <span className="text-slate-400">{diagram.voltageLevel}</span>
         </div>
 
-        <div className="flex items-center gap-3 text-[10px]">
-          <span className="flex items-center gap-1 text-emerald-400">
-            <span className="w-2 h-2 rounded-full bg-emerald-400" /> Healthy Line
+        <div className="flex flex-wrap items-center gap-3 text-[10px]">
+          <span className="flex items-center gap-1 text-[#00B8FF]">
+            <span className="w-2.5 h-1 rounded-sm bg-[#00B8FF]" /> HV Bus
           </span>
-          <span className="flex items-center gap-1 text-amber-400">
-            <span className="w-2 h-2 rounded-full bg-amber-400" /> Warning
+          <span className="flex items-center gap-1 text-[#F472B6]">
+            <span className="w-2.5 h-1 rounded-sm bg-[#F43F9E]" /> Dist Bus
+          </span>
+          <span className="flex items-center gap-1 text-[#4ADE80]">
+            <span className="w-2.5 h-1 rounded-sm bg-[#22C55E]" /> Tie Bus
           </span>
           <span className="flex items-center gap-1 text-red-400">
-            <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" /> Line Fault
+            <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" /> Fault Alarm
           </span>
         </div>
       </div>
@@ -194,7 +207,7 @@ export const SubstationCanvas: React.FC<SubstationCanvasProps> = ({
         <svg
           ref={svgRef}
           viewBox="0 0 900 480"
-          className={`w-full min-w-[680px] h-auto block ${
+          className={`w-full min-w-[700px] h-auto block ${
             isEditing && !connectMode ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
           }`}
           onPointerMove={handlePointerMove}
@@ -208,30 +221,24 @@ export const SubstationCanvas: React.FC<SubstationCanvasProps> = ({
           }}
         >
           <defs>
-            <pattern id="substationGrid" width="30" height="30" patternUnits="userSpaceOnUse">
-              <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#1E293B" strokeWidth="0.7" />
+            <pattern id="scadaDots" width="24" height="24" patternUnits="userSpaceOnUse">
+              <circle cx="1" cy="1" r="0.7" fill="#1E293B" opacity="0.65" />
             </pattern>
-            <linearGradient id="copperBusGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#B45309" />
-              <stop offset="50%" stopColor="#F59E0B" />
-              <stop offset="100%" stopColor="#B45309" />
-            </linearGradient>
           </defs>
 
-          {/* Engineering Grid Background */}
-          <rect x="0" y="0" width="900" height="480" fill="url(#substationGrid)" />
+          {/* Deep SCADA Black-Navy Canvas */}
+          <rect x="0" y="0" width="900" height="480" fill="#02060B" />
+          <rect x="0" y="0" width="900" height="480" fill="url(#scadaDots)" />
 
-          {/* 1. Render Busbar & Feeder Line Connections */}
+          {/* 1. Render Thin Crisp SCADA Conductor Lines */}
           {diagram.connections.map(conn => {
             const fromNode = diagram.nodes.find(n => n.id === conn.fromId);
             const toNode = diagram.nodes.find(n => n.id === conn.toId);
             if (!fromNode || !toNode) return null;
 
-            const sev = getConnectionSeverity(conn);
-            const colors = getColorForSeverity(sev);
+            const { stroke, faulted, sev } = getConnectionPalette(conn, fromNode, toNode);
             const isSelected = selectedConnectionId === conn.id;
-            const { d, labelX, labelY } = buildConnectionPath(fromNode, toNode);
-            const isFaulted = sev === 'CRITICAL' || sev === 'WARNING';
+            const { d, x1, y1, x2, y2, labelX, labelY } = buildConnectionPath(fromNode, toNode);
 
             return (
               <g
@@ -244,81 +251,77 @@ export const SubstationCanvas: React.FC<SubstationCanvasProps> = ({
                   }
                 }}
               >
-                {/* Wide invisible hit target for easy touch selection */}
-                <path d={d} fill="none" stroke="transparent" strokeWidth="18" />
+                <path d={d} fill="none" stroke="transparent" strokeWidth="16" />
 
-                {/* Fault halo */}
-                {(isFaulted || isSelected) && (
+                {(faulted || isSelected) && (
                   <path
                     d={d}
                     fill="none"
-                    stroke={isSelected ? '#38BDF8' : colors.stroke}
-                    strokeWidth={isSelected ? 10 : 9}
-                    opacity={sev === 'CRITICAL' ? 0.38 : 0.25}
+                    stroke={isSelected ? '#38BDF8' : stroke}
+                    strokeWidth={isSelected ? 7 : 6}
+                    opacity={sev === 'CRITICAL' ? 0.4 : 0.28}
                     strokeLinecap="round"
-                    strokeLinejoin="round"
                   />
                 )}
 
-                {/* Base Conductor Line */}
+                {/* Thin Crisp SCADA Line */}
                 <path
                   d={d}
                   fill="none"
-                  stroke={colors.stroke}
-                  strokeWidth={isFaulted ? 4 : 3}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeDasharray={sev === 'DEENERGIZED' ? '6 6' : undefined}
+                  stroke={stroke}
+                  strokeWidth={faulted ? 2.8 : 1.75}
+                  strokeLinecap="square"
+                  strokeLinejoin="miter"
+                  strokeDasharray={sev === 'DEENERGIZED' ? '4 4' : undefined}
                 />
 
-                {/* Animated Power Flow / Fault Surge overlay */}
-                {sev !== 'DEENERGIZED' && (
+                {/* Animated surge pulse only when faulted or selected */}
+                {faulted && (
                   <path
                     d={d}
                     fill="none"
-                    stroke={sev === 'CRITICAL' ? '#FEF2F2' : '#FFFFFF'}
-                    strokeOpacity={sev === 'CRITICAL' ? 0.75 : 0.35}
-                    strokeWidth="2"
-                    strokeDasharray="6 10"
-                    strokeLinecap="round"
+                    stroke="#FFFFFF"
+                    strokeOpacity="0.8"
+                    strokeWidth="1.6"
+                    strokeDasharray="4 10"
                   >
                     <animate
                       attributeName="stroke-dashoffset"
-                      from="32"
+                      from="28"
                       to="0"
-                      dur={sev === 'CRITICAL' ? '0.45s' : '1.4s'}
+                      dur={sev === 'CRITICAL' ? '0.4s' : '1s'}
                       repeatCount="indefinite"
                     />
                   </path>
                 )}
 
-                {/* Line label or Fault Indicator pill */}
-                {(conn.label || isFaulted) && (
+                {/* Busbar Tap Junction Dots */}
+                {fromNode.type === 'busbar' && <circle cx={x1} cy={y1} r="2.6" fill={stroke} />}
+                {toNode.type === 'busbar' && <circle cx={x2} cy={y2} r="2.6" fill={stroke} />}
+
+                {/* Compact Fault Pill on Faulted Line */}
+                {faulted && (
                   <g transform={`translate(${labelX}, ${labelY})`}>
                     <rect
-                      x={isFaulted ? -38 : -24}
-                      y="-10"
-                      width={isFaulted ? 76 : 48}
-                      height="18"
-                      rx="9"
-                      fill={isFaulted ? colors.badge : '#0F172A'}
-                      stroke={isSelected ? '#38BDF8' : colors.stroke}
-                      strokeWidth="1.2"
+                      x="-32"
+                      y="-8"
+                      width="64"
+                      height="15"
+                      rx="3"
+                      fill={sev === 'CRITICAL' ? '#DC2626' : '#D97706'}
+                      stroke="#FFFFFF"
+                      strokeWidth="0.6"
                     />
                     <text
                       x="0"
                       y="2.5"
                       textAnchor="middle"
-                      fontSize="9"
+                      fontSize="8"
                       fontWeight="bold"
                       fontFamily="monospace"
                       fill="#FFFFFF"
                     >
-                      {sev === 'CRITICAL'
-                        ? '⚡ LINE FAULT'
-                        : sev === 'WARNING'
-                        ? '⚠ LINE WARN'
-                        : conn.label}
+                      {sev === 'CRITICAL' ? '⚡ FAULT' : '⚠ WARN'}
                     </text>
                   </g>
                 )}
@@ -326,13 +329,16 @@ export const SubstationCanvas: React.FC<SubstationCanvasProps> = ({
             );
           })}
 
-          {/* 2. Render Substation Nodes */}
+          {/* 2. Render SCADA Symbols & Nodes */}
           {diagram.nodes.map(node => {
             const sev = getNodeSeverity(node);
-            const colors = getColorForSeverity(sev);
+            const tier: BusColorTier = node.colorTier || 'cyan';
+            const palette = TIER_PALETTE[tier];
             const isSelected = selectedNodeId === node.id;
             const isConnectSource = connectSourceId === node.id;
             const isLiveJoint = node.type === 'joint' && node.telemetryBinding === 'primary_live';
+            const isFaulted = sev === 'CRITICAL' || sev === 'WARNING';
+            const faultStroke = sev === 'CRITICAL' ? '#EF4444' : '#F59E0B';
 
             const handleNodeClick = (e: React.MouseEvent) => {
               e.stopPropagation();
@@ -352,9 +358,10 @@ export const SubstationCanvas: React.FC<SubstationCanvasProps> = ({
               onSelectNode(node.id);
             };
 
-            // BUSBAR NODE
+            // 1) THICK COLOR-CODED SCADA BUSBAR
             if (node.type === 'busbar') {
-              const busW = node.width || 480;
+              const busW = node.width || 420;
+              const barColor = isFaulted ? faultStroke : palette.bar;
               return (
                 <g
                   key={node.id}
@@ -362,48 +369,68 @@ export const SubstationCanvas: React.FC<SubstationCanvasProps> = ({
                   onClick={handleNodeClick}
                   onPointerDown={handleNodePointerDown}
                 >
-                  {(isSelected || isConnectSource || sev === 'CRITICAL') && (
+                  {(isSelected || isConnectSource || isFaulted) && (
                     <rect
-                      x={-busW / 2 - 6}
-                      y="-18"
-                      width={busW + 12}
-                      height="36"
-                      rx="8"
+                      x={-busW / 2 - 4}
+                      y="-9"
+                      width={busW + 8}
+                      height="18"
+                      rx="3"
                       fill="none"
-                      stroke={isConnectSource ? '#38BDF8' : isSelected ? '#38BDF8' : '#EF4444'}
-                      strokeWidth="2"
-                      strokeDasharray={isConnectSource ? '5 3' : undefined}
+                      stroke={isConnectSource || isSelected ? '#38BDF8' : faultStroke}
+                      strokeWidth="1.5"
+                      strokeDasharray={isConnectSource ? '4 2' : undefined}
                     />
                   )}
                   <rect
                     x={-busW / 2}
-                    y="-12"
+                    y="-4.5"
                     width={busW}
-                    height="24"
-                    rx="5"
-                    fill={sev === 'CRITICAL' ? '#991B1B' : 'url(#copperBusGrad)'}
-                    stroke={sev === 'CRITICAL' ? '#EF4444' : '#FBBF24'}
-                    strokeWidth="2"
+                    height="9"
+                    rx="1.5"
+                    fill={barColor}
                   />
+                  {/* Bus Name (Left) & SCADA Numeric Value (Right) */}
                   <text
-                    x="0"
-                    y="4"
-                    textAnchor="middle"
-                    fill="#FFFFFF"
-                    fontSize="11"
+                    x={-busW / 2 - 8}
+                    y="3"
+                    textAnchor="end"
+                    fill={palette.text}
+                    fontSize="9.5"
                     fontWeight="bold"
                     fontFamily="monospace"
                   >
-                    {node.label} {node.ratedAmps ? `(${node.ratedAmps}A)` : ''}
+                    {node.label.slice(0, 12)}
                   </text>
+                  {node.codeNum && (
+                    <text
+                      x={busW / 2 + 8}
+                      y="3.5"
+                      textAnchor="start"
+                      fill={isFaulted ? '#FCA5A5' : '#4ADE80'}
+                      fontSize="10.5"
+                      fontWeight="bold"
+                      fontFamily="monospace"
+                    >
+                      {node.codeNum}
+                    </text>
+                  )}
                 </g>
               );
             }
 
-            // SMART JOINT SENSOR NODE (Main Project Monitoring Point)
-            if (node.type === 'joint') {
-              const showLive = isLiveJoint && currentPoint;
-              const faultCode = isLiveJoint ? activeFaults.primaryFault?.faultCode : null;
+            // 2) IEC CIRCUIT BREAKER SQUARE (Solid Red Closed / Purple Standby / Open on Trip)
+            if (node.type === 'breaker') {
+              const isPurpleBay = tier === 'blue';
+              const boxColor =
+                sev === 'CRITICAL'
+                  ? '#EF4444'
+                  : sev === 'DEENERGIZED'
+                  ? '#E2E8F0'
+                  : isPurpleBay
+                  ? '#9333EA'
+                  : '#DC2626';
+              const lineCol = isFaulted ? faultStroke : palette.line;
 
               return (
                 <g
@@ -412,139 +439,221 @@ export const SubstationCanvas: React.FC<SubstationCanvasProps> = ({
                   onClick={handleNodeClick}
                   onPointerDown={handleNodePointerDown}
                 >
-                  {/* Pulsing ring when Fault occurs */}
-                  {(sev === 'CRITICAL' || sev === 'WARNING') && (
-                    <rect
-                      x="-70"
-                      y="-30"
-                      width="140"
-                      height="60"
-                      rx="12"
-                      fill={colors.glow}
-                      stroke={colors.stroke}
-                      strokeWidth="2"
-                    >
-                      <animate
-                        attributeName="opacity"
-                        values="0.9;0.25;0.9"
-                        dur={sev === 'CRITICAL' ? '0.8s' : '1.6s'}
-                        repeatCount="indefinite"
-                      />
-                    </rect>
-                  )}
+                  {/* Tiny IEC Isolator disconnect ticks above and below breaker */}
+                  <line x1="0" y1="-16" x2="0" y2="-8" stroke={lineCol} strokeWidth="1.5" />
+                  <line x1="-5" y1="-13" x2="5" y2="-13" stroke={lineCol} strokeWidth="1.2" />
+                  <line x1="0" y1="8" x2="0" y2="16" stroke={lineCol} strokeWidth="1.5" />
+                  <line x1="-5" y1="13" x2="5" y2="13" stroke={lineCol} strokeWidth="1.2" />
 
-                  {/* Selection highlight */}
                   {(isSelected || isConnectSource) && (
                     <rect
-                      x="-69"
-                      y="-29"
-                      width="138"
-                      height="58"
-                      rx="11"
+                      x="-12"
+                      y="-12"
+                      width="24"
+                      height="24"
+                      rx="3"
                       fill="none"
                       stroke="#38BDF8"
-                      strokeWidth="2.5"
-                      strokeDasharray={isConnectSource ? '5 3' : undefined}
+                      strokeWidth="1.6"
                     />
                   )}
 
-                  {/* Joint Card Body */}
                   <rect
-                    x="-64"
-                    y="-24"
-                    width="128"
-                    height="48"
-                    rx="9"
-                    fill="#0F172A"
-                    stroke={colors.stroke}
-                    strokeWidth="2"
+                    x="-7"
+                    y="-7"
+                    width="14"
+                    height="14"
+                    fill={sev === 'CRITICAL' ? '#02060B' : boxColor}
+                    stroke={sev === 'CRITICAL' ? '#EF4444' : '#F8FAFC'}
+                    strokeWidth={sev === 'CRITICAL' ? 2 : 0.8}
                   />
 
-                  {/* Bolted Copper Overlap Icon */}
-                  <rect x="-56" y="-12" width="16" height="10" rx="2" fill="#D97706" />
-                  <circle cx="-48" cy="-7" r="3" fill="#E2E8F0" />
-
+                  {/* Breaker Tag Number (right) & SCADA Telemetry (left) */}
                   <text
-                    x="-34"
-                    y="-6"
-                    fill="#F8FAFC"
-                    fontSize="10"
+                    x="12"
+                    y="3.5"
+                    fill="#CBD5E1"
+                    fontSize="9.5"
                     fontWeight="bold"
-                    fontFamily="sans-serif"
+                    fontFamily="monospace"
                   >
-                    {node.label.slice(0, 17)}
+                    {node.codeNum || node.label}
                   </text>
-
-                  {showLive ? (
+                  {node.specs && !node.specs.includes('/') && (
                     <text
-                      x="0"
-                      y="11"
-                      textAnchor="middle"
-                      fill={colors.text}
-                      fontSize="9.5"
-                      fontWeight="bold"
-                      fontFamily="monospace"
-                    >
-                      {`JHI:${currentPoint.jhi}% ${currentPoint.tempJoint_C.toFixed(0)}°C ${
-                        currentPoint.resistance_mOhm !== null
-                          ? `${currentPoint.resistance_mOhm.toFixed(3)}mΩ`
-                          : 'Low-I'
-                      }`}
-                    </text>
-                  ) : (
-                    <text
-                      x="0"
-                      y="11"
-                      textAnchor="middle"
-                      fill="#94A3B8"
+                      x="-13"
+                      y="3"
+                      textAnchor="end"
+                      fill="#38BDF8"
                       fontSize="9"
                       fontFamily="monospace"
                     >
-                      {isLiveJoint ? 'Waiting Stream...' : 'Healthy Bay (100%)'}
+                      {node.specs}
                     </text>
-                  )}
-
-                  {/* Active Fault Code Pill */}
-                  {faultCode && (
-                    <g transform="translate(0, -31)">
-                      <rect
-                        x="-48"
-                        y="-9"
-                        width="96"
-                        height="16"
-                        rx="8"
-                        fill={colors.badge}
-                      />
-                      <text
-                        x="0"
-                        y="2"
-                        textAnchor="middle"
-                        fill="#FFFFFF"
-                        fontSize="8.5"
-                        fontWeight="bold"
-                        fontFamily="monospace"
-                      >
-                        {faultCode}
-                      </text>
-                    </g>
                   )}
                 </g>
               );
             }
 
-            // STANDARD EQUIPMENT NODES (Incomer, Breaker, Feeder, Transformer)
-            const shapeFill =
-              node.type === 'incomer'
-                ? '#0C4A6E'
-                : node.type === 'breaker'
-                ? sev === 'CRITICAL'
-                  ? '#7F1D1D'
-                  : '#1E293B'
-                : node.type === 'transformer'
-                ? '#312E81'
-                : '#1E293B';
+            // 3) ISOLATOR / TIE SWITCH SYMBOL
+            if (node.type === 'isolator') {
+              const lineCol = isFaulted ? faultStroke : palette.line;
+              return (
+                <g
+                  key={node.id}
+                  transform={`translate(${node.x}, ${node.y})`}
+                  onClick={handleNodeClick}
+                  onPointerDown={handleNodePointerDown}
+                >
+                  {(isSelected || isConnectSource) && (
+                    <circle cx="0" cy="0" r="14" fill="none" stroke="#38BDF8" strokeWidth="1.5" />
+                  )}
+                  <line x1="-14" y1="0" x2="-4" y2="0" stroke={lineCol} strokeWidth="1.8" />
+                  <line x1="4" y1="0" x2="14" y2="0" stroke={lineCol} strokeWidth="1.8" />
+                  <line x1="-4" y1="-6" x2="-4" y2="6" stroke="#E2E8F0" strokeWidth="1.8" />
+                  <line x1="4" y1="-6" x2="4" y2="6" stroke="#E2E8F0" strokeWidth="1.8" />
+                  <text
+                    x="0"
+                    y="-10"
+                    textAnchor="middle"
+                    fill="#CBD5E1"
+                    fontSize="9"
+                    fontWeight="bold"
+                    fontFamily="monospace"
+                  >
+                    {node.codeNum || node.label}
+                  </text>
+                </g>
+              );
+            }
 
-            const shapeStroke = isSelected || isConnectSource ? '#38BDF8' : colors.stroke;
+            // 4) TRANSFORMER DOUBLE-COIL SYMBOL (TR-1, TR-2, TR-4, TR-5)
+            if (node.type === 'transformer') {
+              const coilCol = isFaulted ? faultStroke : palette.text;
+              return (
+                <g
+                  key={node.id}
+                  transform={`translate(${node.x}, ${node.y})`}
+                  onClick={handleNodeClick}
+                  onPointerDown={handleNodePointerDown}
+                >
+                  {(isSelected || isConnectSource) && (
+                    <rect
+                      x="-18"
+                      y="-20"
+                      width="36"
+                      height="40"
+                      rx="4"
+                      fill="none"
+                      stroke="#38BDF8"
+                      strokeWidth="1.5"
+                    />
+                  )}
+                  <circle cx="0" cy="-6" r="9" fill="#02060B" stroke={coilCol} strokeWidth="1.7" />
+                  <circle cx="0" cy="6" r="9" fill="none" stroke="#818CF8" strokeWidth="1.7" />
+                  <text
+                    x="14"
+                    y="3"
+                    fill="#E2E8F0"
+                    fontSize="9.5"
+                    fontWeight="bold"
+                    fontFamily="monospace"
+                  >
+                    {node.codeNum || node.label}
+                  </text>
+                  {node.specs && (
+                    <text
+                      x="-14"
+                      y="3"
+                      textAnchor="end"
+                      fill="#4ADE80"
+                      fontSize="9"
+                      fontFamily="monospace"
+                    >
+                      {node.specs}
+                    </text>
+                  )}
+                </g>
+              );
+            }
+
+            // 5) INCOMER GRID SOURCE
+            if (node.type === 'incomer') {
+              return (
+                <g
+                  key={node.id}
+                  transform={`translate(${node.x}, ${node.y})`}
+                  onClick={handleNodeClick}
+                  onPointerDown={handleNodePointerDown}
+                >
+                  {(isSelected || isConnectSource) && (
+                    <rect x="-24" y="-18" width="48" height="36" rx="4" fill="none" stroke="#38BDF8" strokeWidth="1.5" />
+                  )}
+                  <polygon points="0,-12 -6,-2 6,-2" fill="#F59E0B" />
+                  <line x1="0" y1="-2" x2="0" y2="12" stroke={palette.line} strokeWidth="1.8" />
+                  <text
+                    x="12"
+                    y="-2"
+                    fill="#F8FAFC"
+                    fontSize="9.5"
+                    fontWeight="bold"
+                    fontFamily="monospace"
+                  >
+                    {node.label.slice(0, 14)}
+                  </text>
+                  <text x="-12" y="4" textAnchor="end" fill="#38BDF8" fontSize="9" fontFamily="monospace">
+                    {node.specs || 'GRID'}
+                  </text>
+                </g>
+              );
+            }
+
+            // 6) FEEDER ARROW + STACKED SCADA NUMERIC READOUT
+            if (node.type === 'feeder') {
+              const col = isFaulted ? faultStroke : palette.text;
+              return (
+                <g
+                  key={node.id}
+                  transform={`translate(${node.x}, ${node.y})`}
+                  onClick={handleNodeClick}
+                  onPointerDown={handleNodePointerDown}
+                >
+                  {(isSelected || isConnectSource) && (
+                    <rect x="-26" y="-14" width="52" height="44" rx="4" fill="none" stroke="#38BDF8" strokeWidth="1.5" />
+                  )}
+                  <line x1="0" y1="-12" x2="0" y2="2" stroke={col} strokeWidth="1.8" />
+                  <polygon points="0,8 -5,-1 5,-1" fill={col} />
+                  <text
+                    x="0"
+                    y="19"
+                    textAnchor="middle"
+                    fill="#E2E8F0"
+                    fontSize="9"
+                    fontWeight="bold"
+                    fontFamily="monospace"
+                  >
+                    {node.label}
+                  </text>
+                  {node.codeNum && (
+                    <text
+                      x="0"
+                      y="29"
+                      textAnchor="middle"
+                      fill="#22D3EE"
+                      fontSize="9"
+                      fontWeight="bold"
+                      fontFamily="monospace"
+                    >
+                      {node.codeNum}
+                    </text>
+                  )}
+                </g>
+              );
+            }
+
+            // 7) MONITORED BOLTED JOINT NODE (Inline Copper Lap + Live SCADA Telemetry & Fault Ring)
+            const faultCode = isLiveJoint ? activeFaults.primaryFault?.faultCode : null;
+            const ringColor = isFaulted ? faultStroke : '#10B981';
 
             return (
               <g
@@ -553,41 +662,104 @@ export const SubstationCanvas: React.FC<SubstationCanvasProps> = ({
                 onClick={handleNodeClick}
                 onPointerDown={handleNodePointerDown}
               >
+                {isFaulted && (
+                  <rect
+                    x="-58"
+                    y="-22"
+                    width="116"
+                    height="44"
+                    rx="7"
+                    fill={sev === 'CRITICAL' ? 'rgba(239,68,68,0.28)' : 'rgba(245,158,11,0.25)'}
+                    stroke={faultStroke}
+                    strokeWidth="2"
+                  >
+                    <animate
+                      attributeName="opacity"
+                      values="1;0.25;1"
+                      dur={sev === 'CRITICAL' ? '0.65s' : '1.4s'}
+                      repeatCount="indefinite"
+                    />
+                  </rect>
+                )}
+
+                {(isSelected || isConnectSource) && (
+                  <rect
+                    x="-56"
+                    y="-20"
+                    width="112"
+                    height="40"
+                    rx="6"
+                    fill="none"
+                    stroke="#38BDF8"
+                    strokeWidth="2"
+                    strokeDasharray={isConnectSource ? '4 2' : undefined}
+                  />
+                )}
+
                 <rect
-                  x="-58"
-                  y="-20"
-                  width="116"
-                  height="40"
-                  rx="8"
-                  fill={shapeFill}
-                  stroke={shapeStroke}
-                  strokeWidth={isSelected || isConnectSource ? 2.5 : 1.8}
-                  strokeDasharray={isConnectSource ? '5 3' : undefined}
+                  x="-52"
+                  y="-17"
+                  width="104"
+                  height="34"
+                  rx="5"
+                  fill="#07111E"
+                  stroke={ringColor}
+                  strokeWidth="1.8"
                 />
-                <text
-                  x="0"
-                  y="-2"
-                  textAnchor="middle"
-                  fill="#F8FAFC"
-                  fontSize="10"
-                  fontWeight="bold"
-                >
-                  {node.label.slice(0, 18)}
+
+                {/* Copper bolted joint symbol */}
+                <rect x="-46" y="-8" width="14" height="8" rx="1.5" fill="#D97706" />
+                <circle cx="-39" cy="-4" r="2.2" fill="#F8FAFC" />
+
+                <text x="-27" y="-3" fill="#F8FAFC" fontSize="9" fontWeight="bold" fontFamily="monospace">
+                  {node.label.slice(0, 13)}
                 </text>
-                <text
-                  x="0"
-                  y="12"
-                  textAnchor="middle"
-                  fill={node.type === 'breaker' && sev === 'CRITICAL' ? '#FCA5A5' : '#94A3B8'}
-                  fontSize="8.5"
-                  fontFamily="monospace"
-                >
-                  {node.type === 'breaker'
-                    ? sev === 'CRITICAL'
-                      ? 'TRIP / OVERLOAD'
-                      : 'CLOSED · ' + (node.specs || 'CB')
-                    : node.specs || node.type.toUpperCase()}
-                </text>
+
+                {isLiveJoint && currentPoint ? (
+                  <text
+                    x="0"
+                    y="10"
+                    textAnchor="middle"
+                    fill={isFaulted ? '#FCA5A5' : '#4ADE80'}
+                    fontSize="8.5"
+                    fontWeight="bold"
+                    fontFamily="monospace"
+                  >
+                    {`JHI:${currentPoint.jhi}% ${currentPoint.tempJoint_C.toFixed(0)}°C ${
+                      currentPoint.resistance_mOhm !== null
+                        ? `${currentPoint.resistance_mOhm.toFixed(3)}mΩ`
+                        : 'Low-I'
+                    }`}
+                  </text>
+                ) : (
+                  <text x="0" y="10" textAnchor="middle" fill="#64748B" fontSize="8" fontFamily="monospace">
+                    {isLiveJoint ? 'STREAMING...' : 'STANDBY OK'}
+                  </text>
+                )}
+
+                {faultCode && (
+                  <g transform="translate(0, -25)">
+                    <rect
+                      x="-44"
+                      y="-7"
+                      width="88"
+                      height="14"
+                      rx="3"
+                      fill={sev === 'CRITICAL' ? '#DC2626' : '#D97706'}
+                    />
+                    <text
+                      x="0"
+                      y="2.5"
+                      textAnchor="middle"
+                      fill="#FFFFFF"
+                      fontSize="8"
+                      fontWeight="bold"
+                      fontFamily="monospace"
+                    >
+                      {faultCode}
+                    </text>
+                  </g>
+                )}
               </g>
             );
           })}
