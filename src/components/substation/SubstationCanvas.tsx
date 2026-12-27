@@ -171,7 +171,7 @@ export const SubstationCanvas: React.FC<SubstationCanvasProps> = ({
 
   return (
     <div className="w-full bg-[#02060B] rounded-2xl border border-slate-800 overflow-hidden shadow-2xl select-none relative">
-      {/* Top SCADA Telemetry Header */}
+      {/* Top Busbar Telemetry Header */}
       <div className="px-3.5 py-2 bg-[#060D17] border-b border-slate-800/90 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
         <div className="flex items-center gap-2.5 text-slate-300">
           <span className="inline-block w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
@@ -215,13 +215,13 @@ export const SubstationCanvas: React.FC<SubstationCanvasProps> = ({
           }}
         >
           <defs>
-            <pattern id="scadaDots" width="24" height="24" patternUnits="userSpaceOnUse">
+            <pattern id="busbarGridDots" width="24" height="24" patternUnits="userSpaceOnUse">
               <circle cx="1" cy="1" r="0.7" fill="#1E293B" opacity="0.65" />
             </pattern>
           </defs>
 
           <rect x="0" y="0" width="900" height="480" fill="#02060B" />
-          <rect x="0" y="0" width="900" height="480" fill="url(#scadaDots)" />
+          <rect x="0" y="0" width="900" height="480" fill="url(#busbarGridDots)" />
 
           {/* 1. Render Conductor Lines */}
           {diagram.connections.map(conn => {
@@ -318,7 +318,7 @@ export const SubstationCanvas: React.FC<SubstationCanvasProps> = ({
             );
           })}
 
-          {/* 2. Render SCADA Equipment Nodes */}
+          {/* 2. Render Substation Equipment Nodes */}
           {diagram.nodes.map(node => {
             const sev = getNodeSeverity(node);
             const tier: BusColorTier = node.colorTier || 'cyan';
@@ -868,7 +868,7 @@ export const SubstationCanvas: React.FC<SubstationCanvasProps> = ({
         </svg>
       </div>
 
-      {/* Built-in SCADA Symbol & Abbreviation Legend */}
+      {/* Built-in Substation Symbol & Abbreviation Legend */}
       <div className="px-3.5 py-2.5 bg-[#060D17] border-t border-slate-800/90 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-[10px] font-mono text-slate-300">
         <div className="flex items-center gap-1.5">
           <span className="inline-block w-2.5 h-2.5 bg-red-600 border border-white/70 flex-shrink-0" />

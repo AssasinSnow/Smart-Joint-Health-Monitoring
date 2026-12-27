@@ -571,7 +571,7 @@ export const SubstationsPage: React.FC = () => {
                       />
                     </div>
                     <div>
-                      <label className="text-slate-400 block mb-1">SCADA Tag / Value:</label>
+                      <label className="text-slate-400 block mb-1">Equipment Tag / Value:</label>
                       <input
                         type="text"
                         value={selectedNode.codeNum ?? ''}
@@ -922,7 +922,7 @@ export const SubstationsPage: React.FC = () => {
                   }
                   className="w-full rounded-xl bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-700 p-2.5 text-slate-900 dark:text-white"
                 >
-                  <option value="scada_multi_bus">SCADA Multi-Voltage SLD (Multi-Bus)</option>
+                  <option value="scada_multi_bus">Smart Joint Health Monitor — Multi-Voltage Busbar</option>
                   <option value="single_busbar">Single Busbar (3-Feeder Radial)</option>
                   <option value="double_busbar">Double Busbar (Main &amp; Transfer Coupler)</option>
                   <option value="ring_main">Ring Main Unit (Dual Incomer Loop)</option>

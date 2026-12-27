@@ -484,7 +484,8 @@ export const useJointStore = create<JointStoreState>((set, get) => ({
       if (dbSubstations.length > 0) {
         const existingMaster = dbSubstations.find(s => s.id === DEFAULT_SUBSTATIONS[0].id);
         const masterHasCtPt = existingMaster?.nodes.some(n => n.type === 'ct' || n.type === 'pt');
-        if (!existingMaster || !masterHasCtPt) {
+        const masterHasOldName = existingMaster?.code === 'SS-SCADA-00';
+        if (!existingMaster || !masterHasCtPt || masterHasOldName) {
           const master = { ...DEFAULT_SUBSTATIONS[0], updatedAt: Date.now() };
           await db.substations.put(master);
           const others = dbSubstations.filter(s => s.id !== master.id);

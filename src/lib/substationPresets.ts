@@ -237,8 +237,8 @@ export function createSubstationFromTemplate(
 export const DEFAULT_SUBSTATIONS: SubstationDiagram[] = [
   createSubstationFromTemplate('scada_multi_bus', {
     id: 'sub-scada-00',
-    name: 'Master SCADA — Multi-Voltage SLD',
-    code: 'SS-SCADA-00',
+    name: 'Smart Joint Health Monitor — Multi-Voltage Busbar',
+    code: 'SS-SJM-00',
     voltageLevel: '135 / 33 / 13.9 kV',
     location: 'Grid Tie Switchyard'
   }),
