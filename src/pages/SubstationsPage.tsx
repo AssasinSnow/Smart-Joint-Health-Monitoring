@@ -129,9 +129,12 @@ export const SubstationsPage: React.FC = () => {
     const count = draftDiagram.nodes.filter(n => n.type === type).length + 1;
     const defaultLabels: Record<SubstationNodeType, string> = {
       busbar: `Bus ${count}`,
-      joint: `Bolted Joint J${count}`,
+      joint: `Joint J${count}`,
       breaker: `CB-${count}`,
-      isolator: `Tie ${count}`,
+      isolator: `ISO-${count}`,
+      ct: `CT-${count}`,
+      pt: `PT-${count}`,
+      earth: `ES-${count}`,
       incomer: `Grid Feed ${count}`,
       feeder: `AL-${100 + count}`,
       transformer: `TR-${count}`
@@ -141,11 +144,16 @@ export const SubstationsPage: React.FC = () => {
       id: `n-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       type,
       label: defaultLabels[type],
-      codeNum: type === 'busbar' ? '11.0' : `${count}`,
+      codeNum:
+        type === 'busbar'
+          ? '11.0kV'
+          : type === 'ct' || type === 'pt' || type === 'earth' || type === 'breaker' || type === 'isolator' || type === 'transformer'
+          ? defaultLabels[type]
+          : `${count}`,
       x: 450,
       y: type === 'busbar' ? 220 : 120 + ((count * 40) % 240),
       width: type === 'busbar' ? 420 : undefined,
-      ratedAmps: 250,
+      ratedAmps: type === 'pt' || type === 'earth' ? 0 : 250,
       colorTier: type === 'joint' ? 'magenta' : 'cyan',
       telemetryBinding:
         type === 'joint'
@@ -153,7 +161,16 @@ export const SubstationsPage: React.FC = () => {
             ? 'standby_healthy'
             : 'primary_live'
           : undefined,
-      specs: type === 'joint' ? 'M10 @ 45 N·m' : undefined
+      specs:
+        type === 'joint'
+          ? 'M10 45Nm'
+          : type === 'ct'
+          ? '250/5A'
+          : type === 'pt'
+          ? '11.0kV'
+          : type === 'earth'
+          ? 'Earth'
+          : undefined
     };
 
     setDraftDiagram(prev => ({
@@ -433,11 +450,14 @@ export const SubstationsPage: React.FC = () => {
               [
                 ['busbar', '+ Busbar'],
                 ['joint', '+ Smart Joint'],
-                ['breaker', '+ Breaker'],
-                ['isolator', '+ Isolator'],
+                ['breaker', '+ CB'],
+                ['ct', '+ CT'],
+                ['pt', '+ PT'],
+                ['isolator', '+ ISO'],
+                ['earth', '+ ES'],
                 ['incomer', '+ Incomer'],
                 ['feeder', '+ Feeder'],
-                ['transformer', '+ Transformer']
+                ['transformer', '+ TR']
               ] as [SubstationNodeType, string][]
             ).map(([t, label]) => (
               <button

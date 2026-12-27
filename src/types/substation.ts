@@ -3,6 +3,9 @@ export type SubstationNodeType =
   | 'busbar'
   | 'breaker'
   | 'isolator'
+  | 'ct'
+  | 'pt'
+  | 'earth'
   | 'joint'
   | 'feeder'
   | 'transformer';
